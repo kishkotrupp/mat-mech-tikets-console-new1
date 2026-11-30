@@ -9,7 +9,11 @@ public enum Command {
     MENU_LECTURES("menu:lectures"),
     SUBJ("subj:"),
     FILE("file:"),
-    RATE("rate:");
+    RATE("rate:"),
+    SESSION("/session"),
+    ADD_EXAM("/add_exam"),
+    CLEAR_EXAMS("/clear_exams");
+
 
     private final String value;
 
