@@ -1,20 +1,29 @@
 package org.kishkotrupp;
-
+import java.time.LocalDate;
 public class ConsoleDialog {
     private final TicketManager ticketManager;
     private final LectureService lectureService;
     private final IO io;
+    private final ExamService examService;
+    private static final long CONSOLE_USER_ID = 1L;
 
-    public ConsoleDialog(TicketManager ticketManager, IO io, LectureService lectureService){
+    public ConsoleDialog(TicketManager ticketManager, IO io, LectureService lectureService, ExamService examService){
         this.ticketManager = ticketManager;
         this.io = io;
         this.lectureService = lectureService;
+        this.examService = examService;
     }
 
     public void run() {
         ConsoleMessenger messenger = new ConsoleMessenger(io);
-        LectureService lectureService = new LectureService();
-        DialogService dialog = new DialogService(ticketManager, messenger, lectureService);
+        //LectureService lectureService = new LectureService();
+        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService);
+
+        LocalDate today = LocalDate.now();
+        examService.getNearestExam(CONSOLE_USER_ID, today)
+                .ifPresent(exam -> io.println(exam.formatReminder(today)));
+
+
 
         io.println("Привет! Я бот. Введи /start для начала или /help для справки.");
 
@@ -27,7 +36,7 @@ public class ConsoleDialog {
 
             String commandToSend = messenger.getCallbackData(input);
 
-            dialog.handle(1L, commandToSend);
+            dialog.handle(CONSOLE_USER_ID, commandToSend);
         }
     }
 }

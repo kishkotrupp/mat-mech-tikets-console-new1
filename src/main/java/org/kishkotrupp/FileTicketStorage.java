@@ -2,6 +2,7 @@ package org.kishkotrupp;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -71,12 +72,12 @@ public class FileTicketStorage implements TicketStorage {
     }
 
     @Override
-    public void saveFile(String subject, String fileName, java.io.InputStream data) throws java.io.IOException {
+    public void saveFile(String subject, String fileName, InputStream data) throws IOException {
         File dir = new File (baseDir, subject);
         if(!dir.isDirectory()){
-            throw new java.io.IOException("Нет такого предмета");
+            throw new IOException("Нет такого предмета");
         }
-        java.nio.file.Files.copy(data, new File(dir, fileName).toPath());
+        Files.copy(data, new File(dir, fileName).toPath());
     }
 
     @Override
