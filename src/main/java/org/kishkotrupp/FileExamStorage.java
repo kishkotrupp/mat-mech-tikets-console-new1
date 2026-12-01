@@ -94,4 +94,26 @@ public class FileExamStorage implements ExamStorage {
         }
         return list;
     }
+
+    @Override
+    public synchronized void deleteExam(long userId, String subject, String dateStr) {
+        List<UserExam> all = readAll();
+        StringBuilder sb = new StringBuilder();
+        for (UserExam exam : all) {
+            boolean isTarget = exam.getUserId() == userId
+                    && exam.getSubject().equals(subject)
+                    && exam.getExamDate().toString().equals(dateStr);
+
+            if (!isTarget) {
+                sb.append(exam.getUserId()).append(";")
+                        .append(exam.getSubject()).append(";")
+                        .append(exam.getExamDate()).append(System.lineSeparator());
+            }
+        }
+        try {
+            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
 }

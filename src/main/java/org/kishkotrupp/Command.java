@@ -12,6 +12,8 @@ public enum Command {
     RATE("rate:"),
     SESSION("/session"),
     ADD_EXAM("/add_exam"),
+    EDIT_EXAMS("edit_exams"),
+    DELETE_EXAM("delete_exam:"),
     CLEAR_EXAMS("/clear_exams");
 
 

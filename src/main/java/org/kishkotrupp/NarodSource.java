@@ -16,7 +16,6 @@ public class NarodSource implements LectureSource {
     private final PdfParser pdfParser;
     private final TitleCacheStorage cache;
 
-    // Очередь из одного потока для фонового скачивания (защита от бана)
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public NarodSource(PdfParser pdfParser, TitleCacheStorage cache) {
@@ -42,7 +41,7 @@ public class NarodSource implements LectureSource {
                 if (originalText.isEmpty()) {
                     originalText = link.attr("href");
                 }
-                String absoluteUrl = "https://univer2005-73.narod.ru/" + link.attr("href");
+                String absoluteUrl = "URL" + link.attr("href");
 
                 String smartTitle = cache.getTitle(absoluteUrl);
 

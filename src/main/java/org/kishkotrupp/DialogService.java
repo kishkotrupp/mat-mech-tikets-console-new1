@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class DialogService {
 
@@ -33,7 +36,7 @@ public class DialogService {
     private final Messenger messenger;
     private final LectureService lectureService;
     private final ExamService examService;
-    private static final java.util.Set<Long> WAITING_FOR_EXAMS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<Long> WAITING_FOR_EXAMS = ConcurrentHashMap.newKeySet();
 
 
     public DialogService(TicketManager ticketManager, Messenger messenger, LectureService lectureService, ExamService examService) {
@@ -47,17 +50,7 @@ public class DialogService {
     public void handle(long userId, String command) {
         command = command.trim();
 
-        if (WAITING_FOR_EXAMS.contains(userId) && !command.startsWith("/")) {
-            WAITING_FOR_EXAMS.remove(userId);
-            int added = examService.addExamsFromText(userId, command);
-            if (added > 0) {
-                messenger.sendText("✅ Добавлено экзаменов: " + added);
-                showSessionMenu(userId);
-            } else {
-                messenger.sendText("❌ Не удалось распознать ни одной строки.\n" +
-                        "Используй формат: Предмет - ДД.ММ.ГГГГ\n" +
-                        "Например:\nМатан - 15.06.2026\nФизика - 20.06.2026");
-            }
+        if (handleWaitingState(userId, command)) {
             return;
         }
 
@@ -93,33 +86,75 @@ public class DialogService {
                 WAITING_FOR_EXAMS.remove(userId);
                 showSessionMenu(userId);
             }
-            case ADD_EXAM -> {
-                String inlinePayload = payload.trim();
-                if (!inlinePayload.isEmpty()) {
-                    int added = examService.addExamsFromText(userId, inlinePayload);
-                    messenger.sendText(added > 0
-                            ? "✅ Добавлено экзаменов: " + added
-                            : "❌ Неверный формат. Пример: /add_exam Матан - 15.06.2026");
-                    showSessionMenu(userId);
-                } else {
-                    WAITING_FOR_EXAMS.add(userId);
-                    messenger.sendText("✍️ Отправь список экзаменов (каждый с новой строки) в формате:\n" +
-                            "Предмет - ДД.ММ.ГГГГ\n\n" +
-                            "Пример:\nМатематический анализ - 12.06.2026\nДискретная математика - 18.06.2026");
-                }
-            }
-            case CLEAR_EXAMS -> {
-                WAITING_FOR_EXAMS.remove(userId);
-                examService.clearSchedule(userId);
-                messenger.sendText("🗑 Расписание сессии очищено.");
-                showSessionMenu(userId);
-            }
+            case ADD_EXAM -> handleAddExam(userId, payload);
+            case CLEAR_EXAMS -> handleClearExams(userId);
+            case EDIT_EXAMS -> showEditExamsMenu(userId);
+            case DELETE_EXAM -> handleDeleteExam(userId, payload);
         }
     }
 
+    private void handleDeleteExam(long userId, String payload) {
+        //"Матан:2026-06-15"
+        int lastColon = payload.lastIndexOf(':');
+        if (lastColon != -1) {
+            String subject = payload.substring(0, lastColon);
+            String dateStr = payload.substring(lastColon + 1);
+
+            try {
+                LocalDate date = LocalDate.parse(dateStr);
+                examService.deleteExam(userId, subject, date);
+                messenger.sendText("✅ Экзамен «" + subject + "» удален.");
+            } catch (Exception e) {
+                messenger.sendText("❌ Ошибка при удалении экзамена.");
+            }
+        }
+
+        showEditExamsMenu(userId);
+    }
+
+    private void handleClearExams(long userId){
+        WAITING_FOR_EXAMS.remove(userId);
+        examService.clearSchedule(userId);
+        messenger.sendText("🗑 Расписание сессии очищено.");
+        showSessionMenu(userId);
+    }
+
+    private void handleAddExam(long userId, String payload){
+        String inlinePayload = payload.trim();
+        if (!inlinePayload.isEmpty()) {
+            int added = examService.addExamsFromText(userId, inlinePayload);
+            messenger.sendText(added > 0
+                    ? "✅ Добавлено экзаменов: " + added
+                    : "❌ Неверный формат. Пример: /add_exam Матан - 15.06.2026");
+            showSessionMenu(userId);
+        } else {
+            WAITING_FOR_EXAMS.add(userId);
+            messenger.sendText("✍️ Отправь список экзаменов (каждый с новой строки) в формате:\n" +
+                    "Предмет - ДД.ММ.ГГГГ\n\n" +
+                    "Пример:\nМатематический анализ - 12.06.2026\nДискретная математика - 18.06.2026");
+        }
+    }
+
+    private boolean handleWaitingState(long userId, String command) {
+        if (WAITING_FOR_EXAMS.contains(userId) && !command.startsWith("/")) {
+            WAITING_FOR_EXAMS.remove(userId);
+            int added = examService.addExamsFromText(userId, command);
+            if (added > 0) {
+                messenger.sendText("✅ Добавлено экзаменов: " + added);
+                showSessionMenu(userId);
+            } else {
+                messenger.sendText("❌ Не удалось распознать ни одной строки.\n" +
+                        "Используй формат: Предмет - ДД.ММ.ГГГГ\n" +
+                        "Например:\nМатан - 15.06.2026\nФизика - 20.06.2026");
+            }
+            return true;
+        }
+        return false;
+    }
+
     private void showSessionMenu(long userId) {
-        java.time.LocalDate today = java.time.LocalDate.now();
-        java.util.List<UserExam> upcoming = examService.getAllUpcomingExams(userId, today);
+        LocalDate today = LocalDate.now();
+        List<UserExam> upcoming = examService.getAllUpcomingExams(userId, today);
 
         StringBuilder sb = new StringBuilder("📅 Расписание сессии:\n\n");
         if (upcoming.isEmpty()) {
@@ -128,7 +163,7 @@ public class DialogService {
             // Фокус на ближайшем экзамене
             sb.append(upcoming.get(0).formatReminder(today)).append("\n\n");
             sb.append("Все предстоящие экзамены:\n");
-            java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
             for (UserExam exam : upcoming) {
                 sb.append("• ").append(exam.getSubject())
                         .append(" — ").append(exam.getExamDate().format(fmt))
@@ -138,10 +173,35 @@ public class DialogService {
 
         messenger.sendMenu(
                 sb.toString(),
-                java.util.List.of("➕ Добавить экзамены", "🗑 Очистить", "🔙 В главное меню"),
-                java.util.List.of("/add_exam", "/clear_exams", "/start"),
+                List.of("➕ Добавить экзамены", "✏️ Редактировать", "🗑 Очистить", "🔙 В главное меню"),
+                List.of("/add_exam", Command.EDIT_EXAMS.getValue(), "/clear_exams", "/start"),
                 2
         );
+    }
+
+    private void showEditExamsMenu(long userId) {
+        LocalDate today = LocalDate.now();
+        List<UserExam> upcoming = examService.getAllUpcomingExams(userId, today);
+
+        if (upcoming.isEmpty()) {
+            messenger.sendText("У тебя нет предстоящих экзаменов для редактирования.");
+            showSessionMenu(userId);
+            return;
+        }
+
+        List<String> labels = new ArrayList<>();
+        List<String> commands = new ArrayList<>();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+        for (UserExam exam : upcoming) {
+            labels.add("❌ " + exam.getSubject() + " (" + exam.getExamDate().format(fmt) + ")");
+            commands.add(Command.DELETE_EXAM.getValue() + exam.getSubject() + ":" + exam.getExamDate());
+        }
+
+        labels.add("⬅️ Назад");
+        commands.add(Command.SESSION.getValue());
+
+        messenger.sendMenu("Нажми на экзамен, чтобы удалить его:", labels, commands, 1);
     }
 
 

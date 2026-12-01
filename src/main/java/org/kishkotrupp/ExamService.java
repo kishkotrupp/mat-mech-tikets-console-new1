@@ -68,4 +68,8 @@ public class ExamService {
     public void clearSchedule(long userId) {
         storage.clearUserExams(userId);
     }
+
+    public void deleteExam(long userId, String subject, LocalDate date) {
+        storage.deleteExam(userId, subject, date.toString());
+    }
 }
