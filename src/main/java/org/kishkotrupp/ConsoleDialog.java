@@ -24,6 +24,11 @@ public class ConsoleDialog {
                 .ifPresent(exam -> io.println(exam.formatReminder(today)));
 
 
+        ExamReminderScheduler scheduler = new ExamReminderScheduler(
+                examService,
+                userId -> messenger // Возвращаем консольный мессенджер
+        );
+        scheduler.startDailyAt(10, 0);
 
         io.println("Привет! Я бот. Введи /start для начала или /help для справки.");
 
