@@ -27,4 +27,20 @@ public class UserExam extends AbstrExam {
             return "📅 Ближайший экзамен: «" + subject + "» (" + dateStr + "). Осталось дней: " + days + ".";
         }
     }
+
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        UserExam userExam = (UserExam) o;
+        return userId == userExam.userId &&
+                java.util.Objects.equals(subject, userExam.subject) &&
+                java.util.Objects.equals(examDate, userExam.examDate);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(userId, subject, examDate);
+    }
 }

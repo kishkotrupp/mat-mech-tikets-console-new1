@@ -13,7 +13,15 @@ import java.util.List;
 import java.util.Set;
 
 public class FileExamStorage implements ExamStorage {
-    private final Path filePath = Paths.get("exams.txt");
+    private final Path filePath;
+
+    public FileExamStorage() {
+        this("exams.txt");
+    }
+
+    public FileExamStorage(String fileName) {
+        this.filePath = Paths.get(fileName);
+    }
 
     @Override
     public synchronized void saveExam(UserExam exam) {
@@ -105,6 +113,33 @@ public class FileExamStorage implements ExamStorage {
                     && exam.getExamDate().toString().equals(dateStr);
 
             if (!isTarget) {
+                sb.append(exam.getUserId()).append(";")
+                        .append(exam.getSubject()).append(";")
+                        .append(exam.getExamDate()).append(System.lineSeparator());
+            }
+        }
+        try {
+            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+    @Override
+    public synchronized void updateExamDate(long userId, String subject, String oldDateStr, String newDateStr) {
+        List<UserExam> all = readAll();
+        StringBuilder sb = new StringBuilder();
+        for (UserExam exam : all) {
+            boolean isTarget = exam.getUserId() == userId
+                    && exam.getSubject().equals(subject)
+                    && exam.getExamDate().toString().equals(oldDateStr);
+
+            if (isTarget) {
+                // аписываем новую дату
+                sb.append(exam.getUserId()).append(";")
+                        .append(exam.getSubject()).append(";")
+                        .append(newDateStr).append(System.lineSeparator());
+            } else {
+                // оставляем как есть
                 sb.append(exam.getUserId()).append(";")
                         .append(exam.getSubject()).append(";")
                         .append(exam.getExamDate()).append(System.lineSeparator());

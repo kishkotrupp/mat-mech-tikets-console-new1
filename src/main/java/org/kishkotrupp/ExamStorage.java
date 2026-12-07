@@ -7,4 +7,5 @@ public interface ExamStorage {
     Set<Long> getAllUserIds();
     void clearUserExams(long userId);
     void deleteExam(long userId, String subject, String dateStr);
+    void updateExamDate(long userId, String subject, String oldDateStr, String newDateStr);
 }

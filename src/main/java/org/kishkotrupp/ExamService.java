@@ -72,4 +72,8 @@ public class ExamService {
     public void deleteExam(long userId, String subject, LocalDate date) {
         storage.deleteExam(userId, subject, date.toString());
     }
+
+    public void updateExamDate(long userId, String subject, java.time.LocalDate oldDate, java.time.LocalDate newDate) {
+        storage.updateExamDate(userId, subject, oldDate.toString(), newDate.toString());
+    }
 }

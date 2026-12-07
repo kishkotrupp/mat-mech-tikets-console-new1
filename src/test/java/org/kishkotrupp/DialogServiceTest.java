@@ -13,14 +13,16 @@ public class DialogServiceTest {
     Messenger mockMessenger;
     LectureService mockLectureService;
     DialogService dialogService;
+    ExamService mockExamService;
 
     @BeforeEach
     void setUp() {
         mockTicketManager = mock(TicketManager.class);
         mockMessenger = mock(Messenger.class);
         mockLectureService = mock(LectureService.class);
+        mockExamService = mock(ExamService.class);
 
-        dialogService = new DialogService(mockTicketManager, mockMessenger, mockLectureService);
+        dialogService = new DialogService(mockTicketManager, mockMessenger, mockLectureService, mockExamService);
     }
 
     @Test
@@ -33,7 +35,7 @@ public class DialogServiceTest {
 
         verify(mockMessenger, times(1)).sendMenu(
                 anyString(), //приветсвие
-                argThat(labels -> labels.size() == 2), // Проверяем, что кнопок 2
+                argThat(labels -> labels.size() == 3), // Проверяем, что кнопок 2
                 anyList(), //команды
                 eq(1) //колонки
         );
