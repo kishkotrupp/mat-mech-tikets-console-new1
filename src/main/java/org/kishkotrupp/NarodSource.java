@@ -41,7 +41,7 @@ public class NarodSource implements LectureSource {
                 if (originalText.isEmpty()) {
                     originalText = link.attr("href");
                 }
-                String absoluteUrl = "URL" + link.attr("href");
+                String absoluteUrl = "https://univer2005-73.narod.ru/" + link.attr("href");
 
                 String smartTitle = cache.getTitle(absoluteUrl);
 
