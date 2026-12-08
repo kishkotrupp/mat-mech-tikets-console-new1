@@ -4,10 +4,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class DialogService {
 
@@ -32,16 +32,32 @@ public class DialogService {
     private final TicketManager ticketManager;
     private final Messenger messenger;
     private final LectureService lectureService;
+    private final ExamService examService;
+    private static final Set<Long> WAITING_FOR_EXAMS = ConcurrentHashMap.newKeySet();
+    private static final Map<Long, String> WAITING_FOR_NEW_DATE = new ConcurrentHashMap<>();
 
-    public DialogService(TicketManager ticketManager, Messenger messenger, LectureService lectureService) {
+
+    public DialogService(TicketManager ticketManager, Messenger messenger, LectureService lectureService, ExamService examService) {
         this.ticketManager = ticketManager;
         this.messenger = messenger;
         this.lectureService = lectureService;
+        this.examService = examService;
     }
 
 
     public void handle(long userId, String command) {
         command = command.trim();
+
+        if (handleWaitingState(userId, command)) {
+            return;
+        }
+
+        if (command.startsWith("lect:")) {
+            String sourceName = command.substring("lect:".length());
+            showLecturesFromSource(sourceName);
+            return;
+        }
+        
         Command cmd = Command.fromString(command);
 
         if (cmd == null) {
@@ -60,26 +76,225 @@ public class DialogService {
             case HELP -> messenger.sendText(HELP_TEXT);
             case BACK -> showMainMenu();
             case MENU_TICKETS -> showSubjects();
-            case MENU_LECTURES -> showLectures();
+            case MENU_LECTURES -> showLectureSources();
             case SUBJ -> showAuthors(payload);
             case FILE -> openFile(payload);
             case RATE -> rate(userId, payload);
+            case SESSION -> {
+                WAITING_FOR_EXAMS.remove(userId);
+                showSessionMenu(userId);
+            }
+            case ADD_EXAM -> handleAddExam(userId, payload);
+            case CLEAR_EXAMS -> handleClearExams(userId);
+            case EDIT_EXAMS -> showEditExamsMenu(userId);
+            case DELETE_EXAM -> handleDeleteExam(userId, payload);
+            case EDIT_EXAM_MENU -> showExamActionsMenu(userId, payload);
+            case EDIT_EXAM_DATE -> handleEditExamDate(userId, payload);
         }
     }
 
-    private void showMainMenu() {
-        List<String> labels = List.of("Просмотр билетов", "Просмотр лекций");
-        List<String> commands = List.of(Command.MENU_TICKETS.getValue(), Command.MENU_LECTURES.getValue());
-        messenger.sendMenu("Что хочешь посмотреть?", labels, commands, 1);
+    private void handleEditExamDate(long userId, String payload) {
+        int lastColon = payload.lastIndexOf(':');
+        if (lastColon != -1) {
+            String subject = payload.substring(0, lastColon);
+            String oldDateStr = payload.substring(lastColon + 1);
+
+            // Запоминаем, что мы ждем дату именно для этого экзамена
+            WAITING_FOR_NEW_DATE.put(userId, subject + ";" + oldDateStr);
+
+            messenger.sendText("✏️ Введи новую дату для экзамена «" + subject + "» в формате ДД.ММ.ГГГГ (например, 20.06.2026):");
+        }
     }
 
-    private void showLectures() {
-        List<LectureStorage> lectures = lectureService.fetchLectures();
+    private void handleDeleteExam(long userId, String payload) {
+        //"Матан:2026-06-15"
+        int lastColon = payload.lastIndexOf(':');
+        if (lastColon != -1) {
+            String subject = payload.substring(0, lastColon);
+            String dateStr = payload.substring(lastColon + 1);
+
+            try {
+                LocalDate date = LocalDate.parse(dateStr);
+                examService.deleteExam(userId, subject, date);
+                messenger.sendText("✅ Экзамен «" + subject + "» удален.");
+            } catch (Exception e) {
+                messenger.sendText("❌ Ошибка при удалении экзамена.");
+            }
+        }
+
+        showEditExamsMenu(userId);
+    }
+
+    private void handleClearExams(long userId){
+        WAITING_FOR_EXAMS.remove(userId);
+        examService.clearSchedule(userId);
+        messenger.sendText("🗑 Расписание сессии очищено.");
+        showSessionMenu(userId);
+    }
+
+    private void handleAddExam(long userId, String payload){
+        String inlinePayload = payload.trim();
+        if (!inlinePayload.isEmpty()) {
+            int added = examService.addExamsFromText(userId, inlinePayload);
+            messenger.sendText(added > 0
+                    ? "✅ Добавлено экзаменов: " + added
+                    : "❌ Неверный формат. Пример: /add_exam Матан - 15.06.2026");
+            showSessionMenu(userId);
+        } else {
+            WAITING_FOR_EXAMS.add(userId);
+            messenger.sendText("✍️ Отправь список экзаменов (каждый с новой строки) в формате:\n" +
+                    "Предмет - ДД.ММ.ГГГГ\n\n" +
+                    "Пример:\nМатематический анализ - 12.06.2026\nДискретная математика - 18.06.2026");
+        }
+    }
+
+    private boolean handleWaitingState(long userId, String command) {
+            // --- НОВОЕ: Ожидание ввода новой даты ---
+            if (WAITING_FOR_NEW_DATE.containsKey(userId)) {
+                String context = WAITING_FOR_NEW_DATE.remove(userId);
+                String[] parts = context.split(";");
+                String subject = parts[0];
+                String oldDateStr = parts[1];
+
+                try {
+                    DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+                    LocalDate newDate = LocalDate.parse(command, fmt);
+
+                    examService.updateExamDate(userId, subject, LocalDate.parse(oldDateStr), newDate);
+                    messenger.sendText("✅ Дата экзамена «" + subject + "» изменена на " + command);
+                } catch (Exception e) {
+                    messenger.sendText("❌ Неверный формат. Введи дату как ДД.ММ.ГГГГ (например, 20.06.2026).");
+                }
+                showSessionMenu(userId);
+                return true;
+            }
+        if (WAITING_FOR_EXAMS.contains(userId) && !command.startsWith("/")) {
+            WAITING_FOR_EXAMS.remove(userId);
+            int added = examService.addExamsFromText(userId, command);
+            if (added > 0) {
+                messenger.sendText("✅ Добавлено экзаменов: " + added);
+                showSessionMenu(userId);
+            } else {
+                messenger.sendText("❌ Не удалось распознать ни одной строки.\n" +
+                        "Используй формат: Предмет - ДД.ММ.ГГГГ\n" +
+                        "Например:\nМатан - 15.06.2026\nФизика - 20.06.2026");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void showSessionMenu(long userId) {
+        LocalDate today = LocalDate.now();
+        List<UserExam> upcoming = examService.getAllUpcomingExams(userId, today);
+
+        StringBuilder sb = new StringBuilder("📅 Расписание сессии:\n\n");
+        if (upcoming.isEmpty()) {
+            sb.append("Предстоящих экзаменов пока нет.");
+        } else {
+            // Фокус на ближайшем экзамене
+            sb.append(upcoming.get(0).formatReminder(today)).append("\n\n");
+            sb.append("Все предстоящие экзамены:\n");
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+            for (UserExam exam : upcoming) {
+                sb.append("• ").append(exam.getSubject())
+                        .append(" — ").append(exam.getExamDate().format(fmt))
+                        .append(" (через ").append(exam.daysUntil(today)).append(" дн.)\n");
+            }
+        }
+
+        messenger.sendMenu(
+                sb.toString(),
+                List.of("➕ Добавить экзамены", "✏️ Редактировать", "🗑 Очистить", "🔙 В главное меню"),
+                List.of("/add_exam", Command.EDIT_EXAMS.getValue(), "/clear_exams", "/start"),
+                2
+        );
+    }
+
+    private void showEditExamsMenu(long userId) {
+        LocalDate today = LocalDate.now();
+        List<UserExam> upcoming = examService.getAllUpcomingExams(userId, today);
+
+        if (upcoming.isEmpty()) {
+            messenger.sendText("У тебя нет предстоящих экзаменов для редактирования.");
+            showSessionMenu(userId);
+            return;
+        }
+
+        List<String> labels = new ArrayList<>();
+        List<String> commands = new ArrayList<>();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+        for (UserExam exam : upcoming) {
+            labels.add(exam.getSubject() + " (" + exam.getExamDate().format(fmt) + ")");
+            commands.add(Command.EDIT_EXAM_MENU.getValue() + exam.getSubject() + ":" + exam.getExamDate());
+        }
+
+        labels.add("⬅️ Назад");
+        commands.add(Command.SESSION.getValue());
+
+        messenger.sendMenu("Выбери экзамен для редактирования:", labels, commands, 1);
+    }
+
+    private void showExamActionsMenu(long userId, String payload) {
+        int lastColon = payload.lastIndexOf(':');
+        if (lastColon == -1) return;
+
+        String subject = payload.substring(0, lastColon);
+        String dateStr = payload.substring(lastColon + 1);
+
+        java.time.LocalDate date = java.time.LocalDate.parse(dateStr);
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+        List<String> labels = List.of("✏️ Изменить дату", "❌ Удалить экзамен");
+        List<String> commands = List.of(
+                Command.EDIT_EXAM_DATE.getValue() + subject + ":" + dateStr,
+                Command.DELETE_EXAM.getValue() + subject + ":" + dateStr
+        );
+
+        messenger.sendMenu(
+                "Что сделать с экзаменом «" + subject + "» (" + date.format(fmt) + ")?",
+                labels,
+                commands,
+                1
+        );
+    }
+
+
+    private void showLectureSources() {
+        List<LectureSource> sources = lectureService.getAvailableSources();
+
+        List<String> labels = new ArrayList<>();
+        List<String> commands = new ArrayList<>();
+
+        for (LectureSource source : sources) {
+            labels.add(source.getSourceName());
+            // Используем префикс "lect:" + название сайта для callback-кнопки
+            commands.add("lect:" + source.getSourceName());
+        }
+
+        labels.add("⬅️ Назад");
+        commands.add(Command.BACK.getValue());
+
+        messenger.sendMenu("Выбери источник лекций:", labels, commands, 1);
+    }
+
+    private void showLecturesFromSource(String sourceName) {
+        messenger.sendText("Загружаю лекции... Пожалуйста, подожди.");
+
+        List<LectureMeta> lectures = lectureService.fetchLecturesForSource(sourceName);
+
         if (lectures.isEmpty()) {
             messenger.sendText("Не удалось загрузить лекции. Попробуй позже.");
         } else {
             messenger.sendLectures(lectures);
         }
+    }
+
+    private void showMainMenu() {
+        List<String> labels = List.of("Просмотр билетов", "Просмотр лекций", "Расписание сессии");
+        List<String> commands = List.of(Command.MENU_TICKETS.getValue(), Command.MENU_LECTURES.getValue(), Command.SESSION.getValue());
+        messenger.sendMenu("Что хочешь посмотреть?", labels, commands, 1);
     }
 
     private void showSubjects() {

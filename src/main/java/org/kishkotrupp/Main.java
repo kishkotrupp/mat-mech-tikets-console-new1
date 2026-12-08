@@ -19,39 +19,47 @@ public class Main {
         RatingStorage ratingStorage = new DataBaseRating();
         TicketManager ticketManager = new TicketManager(ticketStorage, ratingStorage);
         LectureService lectureService = new LectureService();
+        ExamStorage examStorage = new FileExamStorage();
+        ExamService examService = new ExamService(examStorage);
 
         if (args.length == 0){
-            startConsole(ticketManager, lectureService);
+            startConsole(ticketManager, lectureService, examService);
         }else if (args[0].equalsIgnoreCase("TG")){
-            startTgBot(ticketManager, lectureService);
+            startTgBot(ticketManager, lectureService, examService);
             keepAlive(); // Блокируем поток, чтобы бот работал
         }else if (args[0].equalsIgnoreCase("BOTH")){
-            startTgBot(ticketManager, lectureService);
-            startConsole(ticketManager, lectureService);
+            startTgBot(ticketManager, lectureService, examService);
+            startConsole(ticketManager, lectureService, examService);
         }
 
 
     }
 
-    private static void startTgBot(TicketManager ticketManager, LectureService lectureService) throws TelegramApiException {
+    private static void startTgBot(TicketManager ticketManager, LectureService lectureService, ExamService examService) throws TelegramApiException {
         String botToken = System.getenv("TG_BOT_TOKEN");
         if (botToken == null || botToken.isBlank()) {
             System.err.println("Не задан TG_BOT_TOKEN в переменных окружения.");
             System.exit(1);
         }
 
-        TgDialog bot = new TgDialog(botToken, ticketManager, lectureService);
+        TgDialog bot = new TgDialog(botToken, ticketManager, lectureService, examService);
 
         // Регистрируем бота в Telegram API — с этого момента он принимает updates
         TelegramBotsApi api = new TelegramBotsApi(DefaultBotSession.class);
         api.registerBot(bot);
 
+        ExamReminderScheduler scheduler = new ExamReminderScheduler(
+                examService,
+                chatId -> new TGMessenger(bot, chatId)
+        );
+        scheduler.startDailyAt(10, 0);
+
         System.out.println("Бот запущен: @" + bot.getBotUsername());
     }
 
-    private static void startConsole(TicketManager ticketManager, LectureService lectureService) {
+    private static void startConsole(TicketManager ticketManager, LectureService lectureService, ExamService examService) {
         IO io = new ConsoleIO();
-        new ConsoleDialog(ticketManager, io, lectureService).run();
+        new ConsoleDialog(ticketManager, io, lectureService, examService).run();
     }
 
     private static void keepAlive() {
