@@ -87,4 +87,38 @@ public class ExamResultService {
         }
         return sb.toString();
     }
+
+    public String getMonthlySummary(long userId) {
+        LocalDate now = LocalDate.now();
+        List<ExamResult> userResults = storage.getUserResults(userId);
+
+        // Оставляем только оценки за текущий месяц и год
+        List<ExamResult> monthlyResults = userResults.stream()
+                .filter(r -> r.getExamDate().getMonth() == now.getMonth() &&
+                        r.getExamDate().getYear() == now.getYear())
+                .toList();
+
+        if (monthlyResults.isEmpty()) {
+            return null; // Нет экзаменов в этом месяце — нечего показывать
+        }
+
+        StringBuilder sb = new StringBuilder("🎓 *Твои успехи за этот месяц:*\n\n");
+        int sum = 0;
+
+        for (ExamResult r : monthlyResults) {
+            // используем наконец то метод
+            sb.append(r.formatReminder(now)).append("\n");
+            sum += r.getGrade();
+        }
+
+        double avg = (double) sum / monthlyResults.size();
+        sb.append("\nСредний балл: *").append(String.format(Locale.US, "%.2f", avg)).append("*.\n");
+        sb.append("Так держать! 🚀");
+
+        return sb.toString();
+    }
+
+    public Set<Long> getAllUserIds() {
+        return storage.getAllUserIds();
+    }
 }

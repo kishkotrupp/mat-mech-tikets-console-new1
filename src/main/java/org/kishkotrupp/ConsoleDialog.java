@@ -28,6 +28,7 @@ public class ConsoleDialog {
 
         ExamReminderScheduler scheduler = new ExamReminderScheduler(
                 examService,
+                examResultService,
                 userId -> messenger // Возвращаем консольный мессенджер
         );
         scheduler.startDailyAt(10, 0);

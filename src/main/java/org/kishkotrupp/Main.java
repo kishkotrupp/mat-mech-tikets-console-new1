@@ -52,6 +52,7 @@ public class Main {
 
         ExamReminderScheduler scheduler = new ExamReminderScheduler(
                 examService,
+                resultService,
                 chatId -> new TGMessenger(bot, chatId)
         );
         scheduler.startDailyAt(10, 0);

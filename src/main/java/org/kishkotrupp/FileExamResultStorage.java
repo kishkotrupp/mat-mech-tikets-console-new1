@@ -7,7 +7,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class FileExamResultStorage implements ExamResultStorage {
     private final Path filePath = Paths.get("exam_results.txt");
@@ -113,5 +115,14 @@ public class FileExamResultStorage implements ExamResultStorage {
         } catch (IOException e) {
             e.printStackTrace();
         }
+    }
+
+    @Override
+    public synchronized Set<Long> getAllUserIds() {
+        Set<Long> ids = new HashSet<>();
+        for (ExamResult r : readAll()) {
+            ids.add(r.getUserId());
+        }
+        return ids;
     }
 }

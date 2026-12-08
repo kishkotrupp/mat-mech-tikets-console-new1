@@ -28,6 +28,13 @@ public class ExamResult extends BaseExam {
     @Override
     public String formatReminder(LocalDate currentDate) {
         String dateStr = examDate.format(FORMATTER);
-        return "✅ Результат по предмету «" + subject + "» (" + dateStr + "): оценка " + grade;
+        String emoji = switch (grade) {
+            case 5 -> "🏆";
+            case 4 -> "👍";
+            case 3 -> "😐";
+            default -> "💀";
+        };
+
+        return "• " + subject + " (" + dateStr + "): " + grade + " " + emoji;
     }
 }
