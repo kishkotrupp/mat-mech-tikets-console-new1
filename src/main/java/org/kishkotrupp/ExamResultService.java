@@ -2,6 +2,7 @@ package org.kishkotrupp;
 
 import java.time.LocalDate;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class ExamResultService {
     private final ExamResultStorage storage;
@@ -44,17 +45,28 @@ public class ExamResultService {
         return storage.getUserResults(userId);
     }
 
-    public String getOverallStats() {
+    public String getOverallStats(List<String> userSubjects) {
         List<ExamResult> all = storage.getAllResults();
-        if (all.isEmpty()) {
+        if (all.isEmpty() || userSubjects == null || userSubjects.isEmpty()) {
             return "📊 Пока никто не добавил ни одной оценки.";
         }
+
+        // Приводим предметы к нижнему регистру
+        Set<String> allowed = userSubjects.stream()
+                .map(s -> s.trim().toLowerCase())
+                .collect(Collectors.toSet());
 
         // Группируем по предмету (используем TreeMap, чтобы предметы шли по алфавиту)
         Map<String, List<ExamResult>> bySubject = new TreeMap<>();
         for (ExamResult r : all) {
-            String subject = r.getSubject().trim();
-            bySubject.computeIfAbsent(subject, k -> new ArrayList<>()).add(r);
+            if (allowed.contains(r.getSubject().trim().toLowerCase())) {
+                String subject = r.getSubject().trim();
+                bySubject.computeIfAbsent(subject, k -> new ArrayList<>()).add(r);
+            }
+        }
+
+        if (bySubject.isEmpty()) {
+            return "📊 По твоим предметам пока нет оценок от других студентов.";
         }
 
         StringBuilder sb = new StringBuilder("\n⭕ Общая статистика по предметам:\n\n");

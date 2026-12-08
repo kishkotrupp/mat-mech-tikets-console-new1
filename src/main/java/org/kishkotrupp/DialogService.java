@@ -104,7 +104,14 @@ public class DialogService {
     }
 
     private void showOverallStats(long userId) {
-        String stats = examResultService.getOverallStats();
+        //LocalDate.MIN, чтобы достать вообще все экзамены из его истории
+        List<String> userSubjects = examResultService.getUserResults(userId)
+                .stream()
+                .map(ExamResult::getSubject)
+                .distinct()
+                .toList();
+
+        String stats = examResultService.getOverallStats(userSubjects);
         List<ExamResult> userResults = examResultService.getUserResults(userId);
         StringBuilder personalStats = new StringBuilder("⭕ Твои результаты:\n\n");
 
