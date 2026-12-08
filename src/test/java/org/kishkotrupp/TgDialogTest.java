@@ -27,15 +27,18 @@ public class TgDialogTest {
     TgDialog bot;
     TicketManager mockTicketManager;
     LectureService mockLectureService;
+    ExamService mockExamService;
+    ExamResultService mockExamResultService;
 
     @BeforeEach
     void setUp() throws Exception {
         mockTicketManager = mock(TicketManager.class);
         mockLectureService = mock(LectureService.class);
-        ExamService mockExamService = mock(ExamService.class);
+        mockExamService = mock(ExamService.class);
+        mockExamResultService = mock(ExamResultService.class);
 
         // можем перехватывать execute()
-        bot = spy(new TgDialog("fake_token", "test_bot", mockTicketManager, mockLectureService, mockExamService));
+        bot = spy(new TgDialog("fake_token", "test_bot", mockTicketManager, mockLectureService, mockExamService, mockExamResultService));
 
         doReturn(null).when(bot).execute(any(SendMessage.class));
         doReturn(null).when(bot).execute(any(AnswerCallbackQuery.class));
