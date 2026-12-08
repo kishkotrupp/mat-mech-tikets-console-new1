@@ -1,6 +1,7 @@
 package org.kishkotrupp;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 
 public class UserExam extends BaseExam {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -35,12 +36,12 @@ public class UserExam extends BaseExam {
         if (o == null || getClass() != o.getClass()) return false;
         UserExam userExam = (UserExam) o;
         return userId == userExam.userId &&
-                java.util.Objects.equals(subject, userExam.subject) &&
-                java.util.Objects.equals(examDate, userExam.examDate);
+                Objects.equals(subject, userExam.subject) &&
+                Objects.equals(examDate, userExam.examDate);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(userId, subject, examDate);
+        return Objects.hash(userId, subject, examDate);
     }
 }

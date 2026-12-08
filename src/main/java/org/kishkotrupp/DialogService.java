@@ -309,8 +309,8 @@ public class DialogService {
         String subject = payload.substring(0, lastColon);
         String dateStr = payload.substring(lastColon + 1);
 
-        java.time.LocalDate date = java.time.LocalDate.parse(dateStr);
-        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        LocalDate date = LocalDate.parse(dateStr);
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
         List<String> labels = List.of("✏️ Изменить дату", "❌ Удалить экзамен");
         List<String> commands = List.of(
