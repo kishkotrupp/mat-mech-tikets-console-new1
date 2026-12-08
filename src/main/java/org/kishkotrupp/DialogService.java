@@ -226,8 +226,16 @@ public class DialogService {
                 String subject = parts[0].trim();
                 int grade = Integer.parseInt(parts[1].trim());
 
-                //результат на сегодняшнюю дату
-                examResultService.recordResult(userId, subject, LocalDate.now(), grade);
+                Optional<UserExam> scheduleExam = examService.getAllUpcomingExams(userId, LocalDate.MIN)
+                        .stream()
+                        .filter(e -> e.getSubject().equalsIgnoreCase(subject))
+                        .findFirst();
+
+                // Если нашли в расписании — берем его дату, иначе ставим сегодня
+                LocalDate examDate = scheduleExam.map(BaseExam::getExamDate).orElse(LocalDate.now());
+                String actualSubject = scheduleExam.map(BaseExam::getSubject).orElse(subject);
+
+                examResultService.recordResult(userId, actualSubject, examDate, grade);
                 messenger.sendText("✅ Оценка " + grade + " по предмету «" + subject + "» сохранена!");
             } catch (Exception e) {
                 messenger.sendText("❌ Неверный формат. Напиши: Предмет - Оценка (например: Матан - 5)");
