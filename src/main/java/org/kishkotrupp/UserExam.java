@@ -2,7 +2,7 @@ package org.kishkotrupp;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-public class UserExam extends AbstrExam {
+public class UserExam extends BaseExam {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private final long userId;
 

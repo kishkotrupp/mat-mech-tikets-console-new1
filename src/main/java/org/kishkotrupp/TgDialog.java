@@ -17,17 +17,19 @@ public class TgDialog extends TelegramLongPollingBot {
     private final LectureService lectureService;
     private static final String BOT_USERNAME = "MathMechTicketsBot";
     private final ExamService examService;
+    private final ExamResultService examResultService;
 
-    public TgDialog(String token, String username, TicketManager ticketManager, LectureService lectureService, ExamService examService) {
+    public TgDialog(String token, String username, TicketManager ticketManager, LectureService lectureService, ExamService examService, ExamResultService examResultService) {
         this.token = token;
         this.username = username;
         this.ticketManager = ticketManager;
         this.lectureService = lectureService;
         this.examService = examService;
+        this.examResultService = examResultService;
     }
 
-    public TgDialog(String token, TicketManager ticketManager, LectureService lectureService, ExamService examService) {
-        this(token, BOT_USERNAME, ticketManager, lectureService, examService);
+    public TgDialog(String token, TicketManager ticketManager, LectureService lectureService, ExamService examService, ExamResultService examResultService) {
+        this(token, BOT_USERNAME, ticketManager, lectureService, examService, examResultService);
     }
 
     @Override
@@ -60,7 +62,7 @@ public class TgDialog extends TelegramLongPollingBot {
         String text = update.getMessage().getText().trim();
 
         Messenger messenger = new TGMessenger(this, chatId);
-        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService);
+        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService, examResultService);
         dialog.handle(chatId, update.getMessage().getText());
     }
 
@@ -81,7 +83,7 @@ public class TgDialog extends TelegramLongPollingBot {
         if (data == null) return;
 
         Messenger messenger = new TGMessenger(this, chatId);
-        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService);
+        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService, examResultService);
         dialog.handle(userId, data);
     }
 
@@ -93,7 +95,7 @@ public class TgDialog extends TelegramLongPollingBot {
         long size = doc.getFileSize() != null ? doc.getFileSize() : 0;
 
         Messenger messenger = new TGMessenger(this, chatId);
-        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService);
+        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService, examResultService);
 
         // Проверяем файл через DialogService (он сам напишет ошибку, если что-то не так)
         if (!dialog.checkUpload(subject, name, size)) {

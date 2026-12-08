@@ -6,18 +6,20 @@ public class ConsoleDialog {
     private final IO io;
     private final ExamService examService;
     private static final long CONSOLE_USER_ID = 1L;
+    private final ExamResultService examResultService;
 
-    public ConsoleDialog(TicketManager ticketManager, IO io, LectureService lectureService, ExamService examService){
+    public ConsoleDialog(TicketManager ticketManager, IO io, LectureService lectureService, ExamService examService, ExamResultService examResultService){
         this.ticketManager = ticketManager;
         this.io = io;
         this.lectureService = lectureService;
         this.examService = examService;
+        this.examResultService = examResultService;
     }
 
     public void run() {
         ConsoleMessenger messenger = new ConsoleMessenger(io);
         //LectureService lectureService = new LectureService();
-        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService);
+        DialogService dialog = new DialogService(ticketManager, messenger, lectureService, examService, examResultService);
 
         LocalDate today = LocalDate.now();
         examService.getNearestExam(CONSOLE_USER_ID, today)

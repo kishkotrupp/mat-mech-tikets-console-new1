@@ -3,7 +3,7 @@ package org.kishkotrupp;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-public class ExamResult extends AbstrExam {
+public class ExamResult extends BaseExam {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private final long userId;
     private final int grade;

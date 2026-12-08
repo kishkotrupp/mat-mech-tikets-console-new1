@@ -16,6 +16,8 @@ public enum Command {
     DELETE_EXAM("delete_exam:"),
     EDIT_EXAM_DATE("editdate:"),
     EDIT_EXAM_MENU("exammenu:"),
+    ADD_RESULT("/add_result"),
+    STATS("stats"),
     CLEAR_EXAMS("/clear_exams");
 
 

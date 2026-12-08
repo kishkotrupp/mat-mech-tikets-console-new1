@@ -55,6 +55,11 @@ public class FileExamResultStorage implements ExamResultStorage {
         return result;
     }
 
+    @Override
+    public synchronized List<ExamResult> getAllResults() {
+        return readAll();
+    }
+
     private List<ExamResult> readAll() {
         List<ExamResult> list = new ArrayList<>();
         if (!Files.exists(filePath)) {

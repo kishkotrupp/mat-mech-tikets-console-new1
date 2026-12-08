@@ -1,8 +1,7 @@
 package org.kishkotrupp;
 
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 public class ExamResultService {
     private final ExamResultStorage storage;
@@ -43,5 +42,37 @@ public class ExamResultService {
 
     public List<ExamResult> getUserResults(long userId) {
         return storage.getUserResults(userId);
+    }
+
+    public String getOverallStats() {
+        List<ExamResult> all = storage.getAllResults();
+        if (all.isEmpty()) {
+            return "📊 Пока никто не добавил ни одной оценки.";
+        }
+
+        // Группируем по предмету (используем TreeMap, чтобы предметы шли по алфавиту)
+        Map<String, List<ExamResult>> bySubject = new TreeMap<>();
+        for (ExamResult r : all) {
+            String subject = r.getSubject().trim();
+            bySubject.computeIfAbsent(subject, k -> new ArrayList<>()).add(r);
+        }
+
+        StringBuilder sb = new StringBuilder("\n⭕ Общая статистика по предметам:\n\n");
+
+        for (Map.Entry<String, List<ExamResult>> entry : bySubject.entrySet()) {
+            String subject = entry.getKey();
+            List<ExamResult> results = entry.getValue();
+
+            double sum = 0;
+            for (ExamResult r : results) {
+                sum += r.getGrade();
+            }
+            double avg = sum / results.size();
+
+            sb.append("• ").append(subject).append(": ★ ")
+                    .append(String.format(Locale.US, "%.2f", avg))
+                    .append(" (").append(results.size()).append(" чел.)\n");
+        }
+        return sb.toString();
     }
 }

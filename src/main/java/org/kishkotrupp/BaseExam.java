@@ -2,11 +2,11 @@ package org.kishkotrupp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
-public abstract class AbstrExam {
+public abstract class BaseExam {
     protected final String subject;
     protected final LocalDate examDate;
 
-    protected AbstrExam(String subject, LocalDate examDate) {
+    protected BaseExam(String subject, LocalDate examDate) {
         this.subject = subject;
         this.examDate = examDate;
     }
