@@ -35,13 +35,16 @@ public class DialogService {
     private final ExamService examService;
     private static final Set<Long> WAITING_FOR_EXAMS = ConcurrentHashMap.newKeySet();
     private static final Map<Long, String> WAITING_FOR_NEW_DATE = new ConcurrentHashMap<>();
+    private final ExamResultService examResultService;
+    private static final Set<Long> WAITING_FOR_GRADE = ConcurrentHashMap.newKeySet();
 
 
-    public DialogService(TicketManager ticketManager, Messenger messenger, LectureService lectureService, ExamService examService) {
+    public DialogService(TicketManager ticketManager, Messenger messenger, LectureService lectureService, ExamService examService, ExamResultService examResultService) {
         this.ticketManager = ticketManager;
         this.messenger = messenger;
         this.lectureService = lectureService;
         this.examService = examService;
+        this.examResultService = examResultService;
     }
 
 
@@ -90,7 +93,40 @@ public class DialogService {
             case DELETE_EXAM -> handleDeleteExam(userId, payload);
             case EDIT_EXAM_MENU -> showExamActionsMenu(userId, payload);
             case EDIT_EXAM_DATE -> handleEditExamDate(userId, payload);
+            case ADD_RESULT -> handleAddResult(userId);
+            case STATS -> showOverallStats(userId);
         }
+    }
+
+    private void handleAddResult(long userId) {
+        WAITING_FOR_GRADE.add(userId);
+        messenger.sendText("✍️ Введи предмет и свою оценку через дефис (например: Матан - 5).\nОценка должна быть от 2 до 5.");
+    }
+
+    private void showOverallStats(long userId) {
+        //LocalDate.MIN, чтобы достать вообще все экзамены из его истории
+        List<String> userSubjects = examResultService.getUserResults(userId)
+                .stream()
+                .map(ExamResult::getSubject)
+                .distinct()
+                .toList();
+
+        String stats = examResultService.getOverallStats(userSubjects);
+        List<ExamResult> userResults = examResultService.getUserResults(userId);
+        StringBuilder personalStats = new StringBuilder("⭕ Твои результаты:\n\n");
+
+        if (userResults.isEmpty()) {
+            personalStats.append("У тебя пока нет сохраненных оценок.");
+        } else {
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+            for (ExamResult res : userResults) {
+                personalStats.append("• ").append(res.getSubject())
+                        .append(" (").append(res.getExamDate().format(fmt)).append("): ")
+                        .append(res.getGrade()).append("\n");
+            }
+        }
+
+        messenger.sendText(personalStats.toString() + stats );
     }
 
     private void handleEditExamDate(long userId, String payload) {
@@ -181,6 +217,31 @@ public class DialogService {
             }
             return true;
         }
+
+        if (WAITING_FOR_GRADE.contains(userId)) {
+            WAITING_FOR_GRADE.remove(userId);
+            try {
+                // формат Предмет - Оценка
+                String[] parts = command.split("-");
+                String subject = parts[0].trim();
+                int grade = Integer.parseInt(parts[1].trim());
+
+                Optional<UserExam> scheduleExam = examService.getAllUpcomingExams(userId, LocalDate.MIN)
+                        .stream()
+                        .filter(e -> e.getSubject().equalsIgnoreCase(subject))
+                        .findFirst();
+
+                // Если нашли в расписании — берем его дату, иначе ставим сегодня
+                LocalDate examDate = scheduleExam.map(BaseExam::getExamDate).orElse(LocalDate.now());
+                String actualSubject = scheduleExam.map(BaseExam::getSubject).orElse(subject);
+
+                examResultService.recordResult(userId, actualSubject, examDate, grade);
+                messenger.sendText("✅ Оценка " + grade + " по предмету «" + subject + "» сохранена!");
+            } catch (Exception e) {
+                messenger.sendText("❌ Неверный формат. Напиши: Предмет - Оценка (например: Матан - 5)");
+            }
+            return true;
+        }
         return false;
     }
 
@@ -205,10 +266,15 @@ public class DialogService {
 
         messenger.sendMenu(
                 sb.toString(),
-                List.of("➕ Добавить экзамены", "✏️ Редактировать", "🗑 Очистить", "🔙 В главное меню"),
-                List.of("/add_exam", Command.EDIT_EXAMS.getValue(), "/clear_exams", "/start"),
-                2
-        );
+                List.of("➕ Добавить экзамены", "✏️ Редактировать", "🗑 Очистить", "🔙 В главное меню","📝 Добавить оценку", "📊 Статистика"),
+                List.of(
+                        "/add_exam",
+                        Command.EDIT_EXAMS.getValue(),
+                        "/clear_exams",
+                        "/start",
+                        Command.ADD_RESULT.getValue(),
+                        Command.STATS.getValue()),
+                2);
     }
 
     private void showEditExamsMenu(long userId) {
@@ -243,8 +309,8 @@ public class DialogService {
         String subject = payload.substring(0, lastColon);
         String dateStr = payload.substring(lastColon + 1);
 
-        java.time.LocalDate date = java.time.LocalDate.parse(dateStr);
-        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        LocalDate date = LocalDate.parse(dateStr);
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
         List<String> labels = List.of("✏️ Изменить дату", "❌ Удалить экзамен");
         List<String> commands = List.of(

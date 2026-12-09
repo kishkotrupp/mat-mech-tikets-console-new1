@@ -12,11 +12,13 @@ import java.util.function.LongFunction;
 
 public class ExamReminderScheduler {
     private final ExamService examService;
+    private final ExamResultService examResultService;
     private final LongFunction<Messenger> messengerFactory;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
-    public ExamReminderScheduler(ExamService examService, LongFunction<Messenger> messengerFactory) {
+    public ExamReminderScheduler(ExamService examService, ExamResultService examResultService, LongFunction<Messenger> messengerFactory) {
         this.examService = examService;
+        this.examResultService = examResultService;
         this.messengerFactory = messengerFactory;
     }
 
@@ -41,6 +43,10 @@ public class ExamReminderScheduler {
                 messenger.sendText(nearest.get().formatReminder(today));
             }
         }
+
+        if (today.getDayOfMonth() == 1) {
+            sendMonthlySummaries();
+        }
     }
 
     private long computeInitialDelaySeconds(int targetHour, int targetMinute) {
@@ -50,5 +56,15 @@ public class ExamReminderScheduler {
             nextRun = nextRun.plusDays(1);
         }
         return Duration.between(now, nextRun).getSeconds();
+    }
+
+    private void sendMonthlySummaries() {
+        for (Long userId : examResultService.getAllUserIds()) {
+            String summary = examResultService.getMonthlySummary(userId);
+            if (summary != null) {
+                Messenger messenger = messengerFactory.apply(userId);
+                messenger.sendText(summary);
+            }
+        }
     }
 }

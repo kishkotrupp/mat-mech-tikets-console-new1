@@ -2,6 +2,7 @@ package org.kishkotrupp;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,6 +15,7 @@ public class DialogServiceTest {
     LectureService mockLectureService;
     DialogService dialogService;
     ExamService mockExamService;
+    ExamResultService mockExamResultService;
 
     @BeforeEach
     void setUp() {
@@ -21,8 +23,8 @@ public class DialogServiceTest {
         mockMessenger = mock(Messenger.class);
         mockLectureService = mock(LectureService.class);
         mockExamService = mock(ExamService.class);
-
-        dialogService = new DialogService(mockTicketManager, mockMessenger, mockLectureService, mockExamService);
+        mockExamResultService = mock(ExamResultService.class);
+        dialogService = new DialogService(mockTicketManager, mockMessenger, mockLectureService, mockExamService, mockExamResultService);
     }
 
     @Test

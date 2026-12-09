@@ -23,6 +23,21 @@ public class FileExamStorage implements ExamStorage {
         this.filePath = Paths.get(fileName);
     }
 
+    private void writeAll(List<UserExam> exams) {
+        StringBuilder sb = new StringBuilder();
+        for (UserExam exam : exams) {
+            String safeSubject = exam.getSubject().replace(";", ",").trim();
+            sb.append(exam.getUserId()).append(";")
+                    .append(safeSubject).append(";")
+                    .append(exam.getExamDate()).append(System.lineSeparator());
+        }
+        try {
+            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public synchronized void saveExam(UserExam exam) {
         String safeSubject = exam.getSubject().replace(";", ",").trim();
@@ -63,22 +78,13 @@ public class FileExamStorage implements ExamStorage {
     @Override
     public synchronized void clearUserExams(long userId) {
         List<UserExam> all = readAll();
-        StringBuilder sb = new StringBuilder();
+        List<UserExam> remaining = new ArrayList<>();
         for (UserExam exam : all) {
             if (exam.getUserId() != userId) {
-                sb.append(exam.getUserId())
-                        .append(";")
-                        .append(exam.getSubject())
-                        .append(";")
-                        .append(exam.getExamDate())
-                        .append(System.lineSeparator());
+                remaining.add(exam);
             }
         }
-        try {
-            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        writeAll(remaining);
     }
 
     private List<UserExam> readAll() {
@@ -86,6 +92,8 @@ public class FileExamStorage implements ExamStorage {
         if (!Files.exists(filePath)) {
             return list;
         }
+        LocalDate cutoffDate = LocalDate.now().minusMonths(2);
+        boolean needsRewrite = false;
         try {
             List<String> lines = Files.readAllLines(filePath, StandardCharsets.UTF_8);
             for (String line : lines) {
@@ -94,8 +102,17 @@ public class FileExamStorage implements ExamStorage {
                     long userId = Long.parseLong(parts[0].trim());
                     String subject = parts[1].trim();
                     LocalDate date = LocalDate.parse(parts[2].trim());
+
+                    if (date.isBefore(cutoffDate)) {
+                        needsRewrite = true;
+                        continue; // Пропускаем добавление в список
+                    }
+
                     list.add(new UserExam(userId, subject, date));
                 }
+            }
+            if (needsRewrite) {
+                writeAll(list);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -106,28 +123,22 @@ public class FileExamStorage implements ExamStorage {
     @Override
     public synchronized void deleteExam(long userId, String subject, String dateStr) {
         List<UserExam> all = readAll();
-        StringBuilder sb = new StringBuilder();
+        List<UserExam> remaining = new ArrayList<>();
         for (UserExam exam : all) {
             boolean isTarget = exam.getUserId() == userId
                     && exam.getSubject().equals(subject)
                     && exam.getExamDate().toString().equals(dateStr);
 
             if (!isTarget) {
-                sb.append(exam.getUserId()).append(";")
-                        .append(exam.getSubject()).append(";")
-                        .append(exam.getExamDate()).append(System.lineSeparator());
+                remaining.add(exam);
             }
         }
-        try {
-            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        writeAll(remaining);
     }
     @Override
     public synchronized void updateExamDate(long userId, String subject, String oldDateStr, String newDateStr) {
         List<UserExam> all = readAll();
-        StringBuilder sb = new StringBuilder();
+        List<UserExam> updated = new ArrayList<>();
         for (UserExam exam : all) {
             boolean isTarget = exam.getUserId() == userId
                     && exam.getSubject().equals(subject)
@@ -135,20 +146,12 @@ public class FileExamStorage implements ExamStorage {
 
             if (isTarget) {
                 // аписываем новую дату
-                sb.append(exam.getUserId()).append(";")
-                        .append(exam.getSubject()).append(";")
-                        .append(newDateStr).append(System.lineSeparator());
+                updated.add(new UserExam(userId, subject, LocalDate.parse(newDateStr)));
             } else {
                 // оставляем как есть
-                sb.append(exam.getUserId()).append(";")
-                        .append(exam.getSubject()).append(";")
-                        .append(exam.getExamDate()).append(System.lineSeparator());
+                updated.add(exam);
             }
         }
-        try {
-            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        writeAll(updated);
     }
 }
